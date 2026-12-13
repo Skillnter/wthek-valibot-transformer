@@ -81,11 +81,13 @@ try {
 Converts a `ValiError` into a `KitHttpError` instance or returns `null` if the error is not a `ValiError`.
 
 ```typescript
+import * as v from "valibot";
 import { fromValiError } from "@wthek/valibot-transformer";
 
 const result = v.safeParse(schema, body);
 if (!result.success) {
-  throw fromValiError(result.error); // your @wthek middleware sends the 400
+  // A failed safeParse result has `issues`, not an error: wrap them first.
+  throw fromValiError(new v.ValiError(result.issues)); // your @wthek middleware sends the 400
 }
 ```
 
@@ -179,7 +181,7 @@ When building with AI coding assistants (Claude Code, Cursor, GitHub Copilot, An
 
 - When validating input with Valibot, transform validation failures into `http-error-kit` errors using `@wthek/valibot-transformer`.
 - For synchronous schema parsing: wrap in `try ... catch (err)` and invoke `KitValibotTransformer(err)`.
-- For `v.safeParse()` flows: if `!result.success`, convert directly with `fromValiError(result.error)`.
+- For `v.safeParse()` flows: if `!result.success`, convert with `fromValiError(new v.ValiError(result.issues))`.
 - Pair with `@wthek/*-middleware` to automatically serialize validation issues into structured HTTP responses.
 ```
 
