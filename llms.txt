@@ -3,11 +3,11 @@
 > Framework-agnostic Valibot error transformer for `http-error-kit`.
 
 ## Overview
-`@wthek/valibot-transformer` transforms Valibot `ValiError` instances into structured `KitHttpError` objects (defaulting to 400 Bad Request) with complete issue details attached under `issues`. Works seamlessly across Express, Fastify, Hono, Koa, NestJS, and Next.js applications.
+`@wthek/valibot-transformer` transforms Valibot `ValiError` instances into structured `KitHttpError` objects (defaulting to 400 Bad Request) with safe issue details under `details.issues`: only `kind`, `type`, `expected`, `message` (without the rejected value) and `path` (keys) per issue, never the request data. Requires `http-error-kit` 2.x as a peer dependency. Works seamlessly across Express, Fastify, Hono, Koa, NestJS, and Next.js applications.
 
 ## Installation
 ```bash
-npm install @wthek/valibot-transformer valibot http-error-kit http-response-status-code
+npm install @wthek/valibot-transformer valibot http-error-kit
 ```
 
 ## Quick Start
@@ -41,7 +41,7 @@ if (!result.success) {
     message: "Validation Failed",
     statusCode: 422,
   });
-  // kitError is a KitHttpError instance containing { issues: result.error.issues }
+  // kitError.details.issues: [{ kind, type, expected, message, path }]
 }
 ```
 
@@ -53,6 +53,12 @@ Converts a `ValiError` into a `KitHttpError` without throwing. Returns `null` if
 ### `KitValibotTransformer(error: unknown, options?: IKitValibotTransformerOptions): never`
 Transforms a `ValiError` into a `KitHttpError` and throws it. If the value is not a `ValiError`, throws it unchanged.
 
+### `sanitizeValibotIssue(issue: unknown): IKitValibotIssue`
+The function used for `details.issues`: keeps `kind`, `type`, `expected`, `message` without the rejected value, and `path` as keys.
+
+### `isValiError(error: unknown): boolean`
+Recognises a `ValiError` from any copy or build of Valibot.
+
 #### Options (`IKitValibotTransformerOptions`)
 - `message` (`string`, default: `"Valibot Validation Failed"`): Custom error message.
 - `statusCode` (`number`, default: `400`): Custom HTTP status code.
@@ -61,4 +67,10 @@ Transforms a `ValiError` into a `KitHttpError` and throws it. If the value is no
 1. Wrap `v.parse()` calls in `try ... catch` and pass caught errors to `KitValibotTransformer(err)`.
 2. When using `v.safeParse()`, check `!result.success` and convert with `fromValiError(result.error)`.
 3. Non-Valibot errors passed to `KitValibotTransformer(err)` are rethrown unchanged, preventing swallowed runtime errors.
+4. `details.issues` never contains request values; log the original `ValiError` if you need them. Do not put input values in custom Valibot messages.
 
+## Changes in 2.0
+
+- `details.issues` is sanitised (1.x sent the rejected values and the whole request object).
+- `path` is a list of keys; default messages no longer end with the rejected value.
+- Requires `http-error-kit` 2.x.
